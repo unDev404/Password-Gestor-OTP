@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VaultGuard Mobile</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="phone-frame">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>VaultGuard</h1>
+      </div>
+      <span id="status-badge" class="badge badge-locked">Bloqueado</span>
+    </header>
+
+    <main id="app-content" class="app-content">
+      <!-- Vista: Onboarding -->
+      <section id="view-onboarding" class="view hidden">
+        <h2>Configuración Inicial</h2>
+        <p class="subtitle">Crea tu contraseña maestra y preguntas de recuperación. Todo se cifra localmente con AES-256-GCM.</p>
+        <form id="form-onboarding" class="stack">
+          <label>
+            Contraseña maestra
+            <input type="password" id="ob-password" required minlength="6" placeholder="Mínimo 6 caracteres" />
+          </label>
+          <label>
+            Confirmar contraseña
+            <input type="password" id="ob-password-confirm" required placeholder="Repite la contraseña" />
+          </label>
+          <label>
+            Pregunta de seguridad 1
+            <select id="ob-q1">
+              <option value="¿Nombre de tu primera mascota?">¿Nombre de tu primera mascota?</option>
+              <option value="¿Ciudad donde naciste?">¿Ciudad donde naciste?</option>
+              <option value="¿Escuela primaria?">¿Escuela primaria?</option>
+            </select>
+            <input type="text" id="ob-a1" required placeholder="Respuesta" />
+          </label>
+          <label>
+            Pregunta de seguridad 2
+            <select id="ob-q2">
+              <option value="¿Nombre de tu mejor amigo de infancia?">¿Nombre de tu mejor amigo de infancia?</option>
+              <option value="¿Segundo nombre de tu madre?">¿Segundo nombre de tu madre?</option>
+              <option value="¿Marca de tu primer teléfono?">¿Marca de tu primer teléfono?</option>
+            </select>
+            <input type="text" id="ob-a2" required placeholder="Respuesta" />
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="ob-biometric" checked />
+            Habilitar desbloqueo con huella (Keystore)
+          </label>
+          <button type="submit" class="btn btn-primary">Crear Bóveda Segura</button>
+        </form>
+      </section>
+
+      <!-- Vista: Login / Bloqueo -->
+      <section id="view-login" class="view hidden">
+        <h2>Iniciar Sesión</h2>
+        <p class="subtitle">Desbloquea tu bóveda cifrada o accede directamente al módulo OTP aislado.</p>
+
+        <form id="form-login" class="stack">
+          <label>
+            Contraseña maestra
+            <input type="password" id="login-password" required placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn btn-primary">Desbloquear Bóveda</button>
+        </form>
+
+        <div class="divider">o</div>
+
+        <button id="btn-biometric" type="button" class="btn btn-secondary btn-icon hidden">
+          <span class="fp-icon">◉</span> Usar lector de huellas
+        </button>
+
+        <div class="link-row">
+          <button id="btn-go-recovery" type="button" class="btn-link">¿Olvidaste tu contraseña?</button>
+        </div>
+
+        <div class="quick-otp-card">
+          <div>
+            <strong>Quick OTP (Sin Login)</strong>
+            <p class="small">Almacén aislado independiente de tu bóveda principal.</p>
+          </div>
+          <button id="btn-open-otp-guest" type="button" class="btn btn-accent">Abrir OTP</button>
+        </div>
+      </section>
+
+      <!-- Vista: Recuperación por preguntas -->
+      <section id="view-recovery" class="view hidden">
+        <h2>Recuperar Acceso</h2>
+        <p class="subtitle">Responde correctamente ambas preguntas. Límite: 3 intentos.</p>
+        <p id="recovery-lockout" class="alert alert-error hidden"></p>
+        <form id="form-recovery" class="stack">
+          <label>
+            <span id="rec-q1-label">Pregunta 1</span>
+            <input type="text" id="rec-a1" required placeholder="Tu respuesta" />
+          </label>
+          <label>
+            <span id="rec-q2-label">Pregunta 2</span>
+            <input type="text" id="rec-a2" required placeholder="Tu respuesta" />
+          </label>
+          <label>
+            Nueva contraseña maestra
+            <input type="password" id="rec-new-password" required minlength="6" placeholder="Mínimo 6 caracteres" />
+          </label>
+          <button type="submit" class="btn btn-primary">Restablecer Contraseña</button>
+          <button type="button" id="btn-recovery-back" class="btn btn-ghost">Volver</button>
+        </form>
+      </section>
+
+      <!-- Vista: Bóveda (CRUD) -->
+      <section id="view-vault" class="view hidden">
+        <div class="toolbar">
+          <input type="search" id="vault-search" placeholder="Buscar sitio o usuario..." />
+          <button id="btn-new-entry" type="button" class="btn btn-primary btn-sm">+ Nueva</button>
+        </div>
+
+        <div id="vault-list" class="card-list"></div>
+
+        <div class="bottom-actions">
+          <button id="btn-open-generator" type="button" class="btn btn-secondary btn-sm">Generador CSPRNG</button>
+          <button id="btn-open-otp-auth" type="button" class="btn btn-accent btn-sm">Módulo OTP</button>
+          <button id="btn-lock" type="button" class="btn btn-danger btn-sm">Bloquear</button>
+        </div>
+      </section>
+
+      <!-- Vista: Módulo OTP aislado -->
+      <section id="view-otp" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h2>Códigos OTP (TOTP)</h2>
+            <p class="subtitle">Bóveda secundaria aislada (RFC 6238)</p>
+          </div>
+          <button id="btn-otp-back" type="button" class="btn btn-ghost btn-sm">Volver</button>
+        </div>
+
+        <div class="otp-timer-bar">
+          <div id="otp-progress" class="otp-progress"></div>
+        </div>
+        <p class="small text-right">Expira en <strong id="otp-seconds">30</strong>s</p>
+
+        <div id="otp-list" class="card-list"></div>
+
+        <form id="form-add-otp" class="card stack">
+          <h3>Agregar Cuenta OTP</h3>
+          <input type="text" id="otp-issuer" required placeholder="Servicio (ej. GitHub)" />
+          <input type="text" id="otp-account" required placeholder="Cuenta (ej. user@correo.com)" />
+          <input type="text" id="otp-secret" required placeholder="Secreto Base32 (ej. JBSWY3DPEHPK3PXP)" />
+          <button type="submit" class="btn btn-accent btn-sm">Guardar OTP</button>
+        </form>
+      </section>
+    </main>
+
+    <!-- Modal: Crear / Editar Contraseña -->
+    <div id="modal-entry" class="modal hidden">
+      <div class="modal-card">
+        <h3 id="modal-entry-title">Nueva Credencial</h3>
+        <form id="form-entry" class="stack">
+          <input type="hidden" id="entry-id" />
+          <label>
+            Sitio o App
+            <input type="text" id="entry-title" required placeholder="Ej. GitLab" />
+          </label>
+          <label>
+            Usuario / Correo
+            <input type="text" id="entry-username" required placeholder="Ej. christopher@mail.com" />
+          </label>
+          <label>
+            Contraseña
+            <div class="input-group">
+              <input type="text" id="entry-password" required placeholder="Contraseña segura" />
+              <button type="button" id="btn-inline-gen" class="btn btn-secondary btn-sm">Generar</button>
+            </div>
+          </label>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-entry" class="btn btn-ghost">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Generador de Contraseñas CSPRNG -->
+    <div id="modal-generator" class="modal hidden">
+      <div class="modal-card">
+        <h3>Generador CSPRNG</h3>
+        <div class="generated-box">
+          <code id="gen-output">---</code>
+          <button type="button" id="btn-gen-copy" class="btn btn-secondary btn-sm">Copiar</button>
+        </div>
+        <p class="small">Entropía estimada: <strong id="gen-entropy">0</strong> bits</p>
+        <div class="stack">
+          <label>
+            Longitud: <strong id="gen-len-val">20</strong>
+            <input type="range" id="gen-length" min="10" max="36" value="20" />
+          </label>
+          <label class="checkbox-row"><input type="checkbox" id="gen-upper" checked /> Mayúsculas (A-Z)</label>
+          <label class="checkbox-row"><input type="checkbox" id="gen-lower" checked /> Minúsculas (a-z)</label>
+          <label class="checkbox-row"><input type="checkbox" id="gen-num" checked /> Números (0-9)</label>
+          <label class="checkbox-row"><input type="checkbox" id="gen-sym" checked /> Símbolos (!@#$...)</label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-gen-refresh" class="btn btn-primary">Regenerar</button>
+          <button type="button" id="btn-gen-close" class="btn btn-ghost">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast de notificaciones -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
